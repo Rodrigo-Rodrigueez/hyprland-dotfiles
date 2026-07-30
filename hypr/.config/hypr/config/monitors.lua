@@ -11,5 +11,5 @@ hl.monitor({
     output    = MONITOR1,
     mode      = "2880x1800@120",
     position  = "auto",
-    scale     = "1.3",
+    scale     = "1.333333",
 })
