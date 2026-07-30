@@ -9,3 +9,6 @@ CACHYDBLUE  = "rgba(111826ff)"
 CACHYWHITE  = "rgba(ffffffff)"
 CACHYGREY   = "rgba(ddddddff)"
 CACHYGRAY   = "rgba(798bb2ff)"
+ACCENTLIGHT = "rgba(ff9d45ff)" -- laranja claro
+ACCENTDARK = "rgba(cc5500ff)" -- laranja queimado
+PURPLE = "rgba(9d4eddff)" -- roxo vívido
