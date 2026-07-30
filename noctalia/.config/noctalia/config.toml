@@ -15,7 +15,7 @@ thickness = 35
     border = ""
     fill = "on_secondary"
     id = "g1"
-    members = [ "temp", "sysmon_2", "sysmon_3" ]
+    members = [ "temp", "sysmon_2", "sysmon_3", "battery" ]
     opacity = 1.0
     padding = 6.0
 
@@ -111,7 +111,7 @@ show_label = false
 
 [widget.sysmon_2]
 glyph = "gpu-usage"
-show_lavel = false
+show_label = false
 stat = "gpu_temp"
 type = "sysmon"
 
@@ -134,3 +134,15 @@ capsule_fill = "on_primary"
 display = "none"
 inactive_pill_size = 1.0
 pill_scale = 0.80
+
+[widget.battery]
+type = "battery"
+display_mode = "graphic"
+show_label = true
+warning_threshold = 20
+warning_color = "error"
+
+[lockscreen]
+blurred_desktop = true
+blur_intensity  = 0.6
+tint_intensity  = 0.3
