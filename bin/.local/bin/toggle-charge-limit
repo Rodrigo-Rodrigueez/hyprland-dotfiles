@@ -1,0 +1,74 @@
+#!/bin/sh
+# Alterna o limite de carga da bateria entre 80% (padrão) e 100% (viagem).
+#
+# COMO ISTO CONSEGUE ESCREVER SEM SUDO
+# O nó abaixo é root:root por padrão. A regra em
+# /etc/udev/rules.d/60-battery-charge-threshold.rules faz chgrp wheel + chmod g+w
+# nele a cada boot, e rodrigo está no grupo wheel. Isso não afrouxa nada de fato:
+# quem está no wheel já pode virar root via sudo — a regra só dispensa a senha
+# para esta escrita específica, em vez de para tudo.
+#
+# SE ESTE SCRIPT DISSER "SEM PERMISSÃO"
+# A regra udev não rodou. Ela dispara no evento `add` da BAT0, que acontece no
+# boot — reinstalar a regra não reaplica o chmod sozinho. Force com:
+#   sudo udevadm trigger --subsystem-match=power_supply --action=add
+#
+# O QUE ESPERAR AO ALTERNAR
+# 80 -> 100: se estiver na tomada, volta a carregar na hora.
+# 100 -> 80: NÃO descarrega. A bateria fica parada onde está até cair abaixo do
+#            ponto de religamento do firmware. Não há charge_control_start_threshold
+#            nesta máquina, então esse ponto não é ajustável.
+#
+# O limite de 80 volta sozinho no próximo boot (a regra udev reescreve). Ou seja,
+# "carga cheia" é temporária por construção — se você esquecer ligado, o reboot
+# conserta.
+
+set -eu
+
+NODE=/sys/class/power_supply/BAT0/charge_control_end_threshold
+LIMITED=80
+FULL=100
+
+notify() {
+    # Único feedback visual: o rótulo do botão é estático nesta versão do
+    # noctalia (o widget `scripted`, que teria rótulo dinâmico, ainda não existe
+    # na 5.0.0_beta.6 — está nas traduções mas o validador rejeita o tipo).
+    noctalia msg notification-show "$1" -- "$2" >/dev/null 2>&1 || true
+}
+
+[ -e "$NODE" ] || {
+    notify "Limite de carga" "Nó não existe — o hook ASUS Battery Extension não carregou."
+    exit 1
+}
+
+[ -w "$NODE" ] || {
+    notify "Limite de carga" "Sem permissão de escrita. A regra udev não rodou (veja o cabeçalho do script)."
+    exit 1
+}
+
+atual=$(cat "$NODE")
+
+# Qualquer valor que não seja 100 conta como "limitado" — assim o botão faz a
+# coisa óbvia mesmo se alguém tiver escrito 60 na mão.
+if [ "$atual" = "$FULL" ]; then
+    novo=$LIMITED
+else
+    novo=$FULL
+fi
+
+printf '%s\n' "$novo" > "$NODE"
+
+# Ler de volta em vez de confiar na escrita: este firmware aceita a escrita e só
+# depois passa a reportar o valor, então a leitura é a única confirmação real.
+depois=$(cat "$NODE")
+
+if [ "$depois" != "$novo" ]; then
+    notify "Limite de carga" "Falhou: pedi ${novo}%, o firmware ficou em ${depois}%."
+    exit 1
+fi
+
+if [ "$depois" = "$FULL" ]; then
+    notify "Carga cheia ativada" "Sem limite (100%). Volta para ${LIMITED}% no próximo boot."
+else
+    notify "Limite de carga ativo" "Para de carregar em ${depois}%. Não descarrega o que já tem."
+fi
