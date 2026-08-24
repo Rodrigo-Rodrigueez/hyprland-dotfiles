@@ -1,10 +1,20 @@
+# ui_scale saiu de [shell] na 5.0.0_beta.8 — agora mora em [accessibility].
+[accessibility]
+ui_scale = 1.20
+
+# warning_threshold saiu de [widget.battery] — agora é global.
+# ATENÇÃO: o state (~/.local/state/noctalia/settings.toml) tem 15 e vence este 20.
+[battery]
+warning_threshold = 20
+
 [bar.default]
 center = [ "workspaces", "spacer_1", "active_window" ]
 end = [ "media", "spacer_1", "tray", "notifications", "network", "volume", "session" ]
 margin_edge = 0
 margin_ends = 0
-radius_bottom_left = -10
-radius_bottom_right = -10
+concave_edge_corners = true
+radius_bottom_left = 10
+radius_bottom_right = 10
 radius_top_left = 0
 radius_top_right = 0
 scale = 1.10
@@ -15,7 +25,7 @@ thickness = 35
     border = ""
     fill = "on_secondary"
     id = "g1"
-    members = [ "temp", "sysmon_2", "sysmon_3", "battery" ]
+    members = [ "temp", "sysmon_2", "sysmon_3", "battery", "batlimit" ]
     opacity = 1.0
     padding = 6.0
 
@@ -24,7 +34,6 @@ clipboard_image_action_command = "satty -f -"
 launch_apps_as_systemd_services = true
 polkit_agent = true
 settings_show_advanced = true
-ui_scale = 1.20
 
     [shell.panel]
     open_near_click_control_center = true
@@ -107,11 +116,11 @@ color = "error"
 type = "spacer"
 
 [widget.temp]
-show_label = false
+show_value = false
 
 [widget.sysmon_2]
 glyph = "gpu-usage"
-show_label = false
+show_value = false
 stat = "gpu_temp"
 type = "sysmon"
 
@@ -131,16 +140,32 @@ color = "secondary"
 active_pill_size = 2.5
 capsule = true
 capsule_fill = "on_primary"
-display = "none"
 inactive_pill_size = 1.0
+label_source = "id"
 pill_scale = 0.80
+show_labels = true
 
 [widget.battery]
 type = "battery"
 display_mode = "graphic"
 show_label = true
-warning_threshold = 20
 warning_color = "error"
+
+# Botão que alterna o limite de carga entre 80% e 100%.
+#
+# `command` é o gesto de CLIQUE ESQUERDO — o próprio validador avisa isso
+# ("command is now the left gesture binding"). Não é depreciação, é o noctalia
+# explicando a semântica; a config passa como válida.
+#
+# O rótulo é ESTÁTICO: este widget não reexecuta nada para descobrir o estado
+# atual. Quem existiria para isso é o widget `scripted`, que aparece nas
+# traduções da 5.0.0_beta.6 mas o validador rejeita como tipo — a feature ainda
+# não chegou. Por isso o feedback vem por notificação, disparada pelo script.
+[widget.batlimit]
+type = "custom_button"
+glyph = "battery-eco"
+tooltip = "Alternar limite de carga (80% / 100%)"
+command = "/home/rodrigo/.local/bin/toggle-charge-limit"
 
 [lockscreen]
 blurred_desktop = true
