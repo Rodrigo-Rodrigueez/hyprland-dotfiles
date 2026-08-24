@@ -1,0 +1,73 @@
+#!/bin/sh
+# apresentar — prepara (e desfaz) o notebook para apresentação em projetor.
+#
+# SÃO DUAS COISAS, NÃO UMA
+# 1. Espelha a saída HDMI no painel interno, em vez de estender.
+# 2. Para o hypridle enquanto durar a apresentação.
+#
+# O (2) é o que de fato estraga uma apresentação. O hypridle.conf trava a sessão
+# com 300s de ociosidade: você fala cinco minutos olhando para a plateia, sem
+# tocar no teclado, e o projetor passa a exibir a tela de lock do noctalia. O
+# segundo listener (suspend aos 600s) só dispara na bateria, então o carregador
+# resolve aquele — o lock dos 300s, não.
+#
+# POR QUE `hyprctl eval` E NÃO `hyprctl keyword`
+# A config do Hyprland aqui é Lua (hyprland.lua + config/*.lua), não hyprlang.
+# O `keyword` só fala com o parser legado e responde:
+#   "keyword can't work with non-legacy parsers. Use eval."
+# Praticamente todo tutorial de Hyprland na internet usa `keyword`; neste setup
+# a tradução é sempre `hyprctl eval '<código lua>'`.
+#
+# POR QUE O "off" É UM RELOAD
+# `hyprctl reload` relê o hyprland.lua inteiro, e com isso o monitor volta ao
+# estendido de graça. Não precisa existir uma regra "desespelhar".
+#
+# POR QUE `preferred` E NÃO UMA RESOLUÇÃO FIXA
+# O projetor anuncia o modo nativo dele por EDID e o Hyprland obedece. A
+# resolução de projetor de sala quase nunca é a que você imagina, e um modo fixo
+# que o aparelho não suporta faz o Hyprland cair num fallback silencioso.
+#
+# O QUE ESTE SCRIPT NÃO CONSEGUE RESOLVER
+# O painel interno é 16:10 (2880x1800) e projetor de sala é quase sempre 16:9.
+# Espelho copia a mesma imagem, então espere barras pretas ou esticamento. Não
+# há conserto pelo lado do compositor — o conserto é o formato dos slides. Para
+# ver com antecedência como vai ficar, rode `apresentar on` com o monitor LG
+# conectado: ele é 16:9, igual ao projetor.
+
+set -e
+
+INTERNO=eDP-1
+EXTERNO=HDMI-A-1
+
+espelhar() {
+    if ! hyprctl monitors all | grep -q "^Monitor $EXTERNO "; then
+        echo "erro: $EXTERNO não aparece na lista de saídas. O cabo está conectado?" >&2
+        exit 1
+    fi
+
+    hyprctl eval "hl.monitor({ output = \"$EXTERNO\", mode = \"preferred\", position = \"auto\", scale = \"1\", mirror = \"$INTERNO\" })"
+    systemctl --user stop hypridle.service
+
+    # eDP-1 sempre reporta "mirrorOf: none"; qualquer outra coisa significa que
+    # alguma saída está espelhando.
+    if hyprctl monitors all | grep -q 'mirrorOf: [^n]'; then
+        echo "ok — $EXTERNO espelhando $INTERNO, hypridle parado."
+    else
+        echo "atenção: não consegui confirmar o espelho. Cheque com:" >&2
+        echo "  hyprctl monitors all | grep -E 'Monitor|mirrorOf'" >&2
+    fi
+
+    echo "AO TERMINAR: apresentar off  (senão a tela nunca mais trava sozinha)"
+}
+
+restaurar() {
+    systemctl --user start hypridle.service
+    hyprctl reload
+    echo "ok — voltou ao estendido, hypridle rodando de novo."
+}
+
+case "$1" in
+    on)  espelhar ;;
+    off) restaurar ;;
+    *)   echo "uso: apresentar on|off" >&2; exit 1 ;;
+esac
